@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>بسرعة الحمام</title>
+<meta name="claude:search" content="لعبة كرتونية ثلاثية الأبعاد: تاكل، تركض للحمام، تسحب السيفون، تجمع الفلوس وتشتري ترقيات من المتجر. تحكم بأزرار اللمس أو الكيبورد.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;800&display=swap');
+:root{color-scheme:light;--bg:#f2fbfa;--ink:#123c46;--go:#ffc43d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14282e;--ink:#e9fbf8}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14282e;--ink:#e9fbf8}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+header{padding:4px 12px;text-align:center;font-weight:800}
+#view{flex:1;min-height:0}
+canvas{display:block}
+button{font:800 1rem 'Baloo Bhaijaan 2',system-ui,sans-serif;border:0;border-radius:12px;background:var(--ink);color:var(--bg);padding:6px 10px;cursor:pointer;touch-action:none}
+button:disabled{opacity:.4}
+.shop{display:flex;gap:8px;justify-content:center;padding:6px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;direction:ltr}
+.pad{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,46px);gap:5px}
+#act{background:var(--go);color:#123c46;font-size:1.2rem;min-width:110px;min-height:70px}
+</style>
+</head>
+<body>
+<header><b id="count" style="display:block;color:#e5432f;font-size:1.4rem"></b><div>الفلوس: <span id="money">0</span> ريال</div><div id="msg" aria-live="polite"></div></header>
+<div id="view"></div>
+<div class="shop"><button id="b1"></button><button id="b2"></button></div>
+<nav>
+<div id="joy" role="application" aria-label="عصا المشي" style="width:120px;height:120px;border-radius:50%;border:4px solid var(--ink);position:relative;touch-action:none"><div id="knob" style="width:52px;height:52px;border-radius:50%;background:var(--ink);position:absolute;left:34px;top:34px;pointer-events:none"></div></div>
+<div style="display:flex;gap:10px;align-items:center"><button id="act"></button><button id="jump" aria-label="نط" style="width:76px;height:76px;border-radius:50%;font-size:2rem">↑</button></div>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), view=$('view');
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#bfe9e4');
+const cam=new THREE.PerspectiveCamera(50,1,.1,100);
+const R=new THREE.WebGLRenderer({antialias:true}); R.setPixelRatio(Math.min(devicePixelRatio,2)); view.appendChild(R.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x557777,.8));
+const sun=new THREE.DirectionalLight(0xffffff,.5); sun.position.set(3,8,6); scene.add(sun);
+function add(g,c,x,y,z,parent=scene){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d), ball=r=>new THREE.SphereGeometry(r,16,12), cyl=(r,h)=>new THREE.CylinderGeometry(r,r,h,20);
+add(box(13,.3,8),'#f7e6c8',0,-.15,.8);
+// الجدران والزينة
+add(box(13,2.9,.2),'#8fb4d0',0,1.45,-3.1);
+for(const x of[-6.5,6.5]){add(box(.2,2.9,3.4),'#a8c9df',x,1.45,-1.5);add(box(.26,.1,3.4),'#eef6fb',x,2.95,-1.5)}
+add(box(13,.2,.1),'#ffffff',0,.1,-2.97);
+add(box(1.45,2.15,.1),'#a86f45',0,1.07,-2.95);
+add(box(1.8,.04,.7),'#d9c3a0',0,.02,-2.3); add(box(3.6,.04,2),'#eadcc4',0,.02,1);
+add(box(1.3,.1,.4),'#b9773f',-2.3,1.8,-2.8);
+for(const x of[-2.7,-2.3]){add(cyl(.15,.35),'#f1dcc0',x,2.03,-2.8);add(cyl(.16,.07),'#8a5529',x,2.24,-2.8)}
+const plant=(x,y,z)=>{add(cyl(.14,.24),'#ffffff',x,y+.12,z);for(let i=0;i<7;i++)add(ball(.11),'#5f9e3f',x+Math.sin(i*2)*.16,y+.32+(i%3)*.1,z+Math.cos(i*2)*.1)};
+plant(-1.9,1.85,-2.8); plant(-4.5,2.2,-2.6); plant(5.4,2,-2.8);
+add(box(.9,.08,.35),'#e8e2d8',5.4,1.96,-2.85);
+for(const x of[-5.4,-2.6]){const s=x<-4?-1:1;add(box(.8,.15,.8),'#fff3df',x,.55,-1);add(box(.15,.9,.8),'#fff3df',x+s*.35,1.05,-1);for(const a of[-.3,.3])for(const b of[-.3,.3])add(box(.1,.55,.1),'#8a5529',x+a,.27,-1+b)}
+add(cyl(.14,.3),'#ffffff',-4.6,1.12,-1.4); for(let i=0;i<5;i++)add(ball(.09),'#ffffff',-4.6+Math.sin(i*1.3)*.17,1.45+(i%2)*.1,-1.4);
+// المغسلة والمراية
+add(box(1,.8,.6),'#ffffff',2.4,.4,-2.65); add(box(1.15,.15,.75),'#f4f8fa',2.4,.88,-2.6); add(box(.7,.02,.4),'#9fd4f0',2.4,.965,-2.55);
+add(box(.1,.25,.1),'#8a6a4a',2.4,1.08,-2.85); add(box(1.05,1.15,.06),'#ffffff',2.4,1.95,-2.97); add(box(.9,1,.06),'#cfeaf7',2.4,1.95,-2.93);
+add(box(.7,.6,.08),'#ffffff',5.4,1.3,-2.95); add(box(1.8,.04,.8),'#7fa9d6',3.4,.08,-.6);
+const drops=[0,1,2].map(()=>{const d=add(ball(.05),'#4fb6ff',2.4,1,-2.55);d.visible=false;return d});
+// الطاولة يسار، الحمام يمين
+add(box(2,.15,1.4),'#b9773f',-4,.9,-1); add(cyl(.2,.9),'#8a5529',-4,.45,-1);
+const food=new THREE.Object3D();
+add(box(4.7,.05,4),'#b5d9ee',4.15,.03,-1);
+for(let x=2.3;x<6.5;x+=.6)add(box(.02,.02,4),'#e4f3fb',x,.06,-1);
+for(let z=-2.4;z<1;z+=.6)add(box(4.7,.02,.02),'#e4f3fb',4.15,.06,z);
+add(cyl(.45,.6),'#ffffff',4,.3,-2); add(box(1,1,.35),'#ffffff',4,1,-2.7);
+const water=add(cyl(.38,.04),'#4fb6ff',4,.62,-2);
+const poop=new THREE.Group(); scene.add(poop); poop.visible=false;
+add(cyl(.22,.14),'#7b4a22',4,.68,-2,poop); add(cyl(.15,.14),'#7b4a22',4,.8,-2,poop); add(ball(.09),'#7b4a22',4,.9,-2,poop);
+const man=new THREE.Group(); scene.add(man); man.position.set(0,0,1);
+add(box(.8,.9,.45),'#4a7a4e',0,1.3,0,man);
+const arms=[-.5,.5].map(x=>{const g=new THREE.Group();g.position.set(x,1.65,0);add(box(.2,.65,.24),'#4a7a4e',0,-.3,0,g);add(ball(.12),'#e2ad88',0,-.68,0,g);man.add(g);return g});
+const head=add(ball(.4),'#e2ad88',0,2.15,0,man);
+add(ball(.43),'#4a2d20',0,.1,-.08,head).scale.set(1.05,.95,.95);
+for(const x of[-.34,.34])add(cyl(.14,.8),'#4a2d20',x,-.3,-.05,head);
+add(box(.7,.85,.12),'#4a2d20',0,-.3,-.3,head);
+add(box(.14,.03,.04),'#8a3b3b',0,-.14,.38,head);
+for(const x of[-.14,.14])add(ball(.05),'#111111',x,.05,.38,head);
+const legs=[-.2,.2].map(x=>{const g=new THREE.Group();g.position.set(x,.85,0);add(box(.27,.85,.28),'#2b3a5c',0,-.42,0,g);add(box(.3,.16,.45),'#ffffff',0,-.8,.08,g);man.add(g);return g});
+
+// البيت (0)، الشارع (30 إلى 60)، البقالة من داخل (90)
+const door=(x,c)=>{add(box(1.2,2,.2),c,x,1,-2.8);add(ball(.08),'#ffc43d',x+.35,1,-2.65)};
+door(0,'#8a5529');
+add(box(1.2,2.2,.8),'#e6e9ee',-4.5,1.1,-2.6); add(box(.08,.8,.08),'#8a929c',-4.95,1.15,-2.16);
+add(ball(.11),'#ffc43d',-4.4,1.7,-2.18); add(box(.22,.3,.03),'#ffb3b3',-4.15,1.35,-2.18);
+add(box(46,.2,10),'#8ccf6a',44,-.1,0); add(box(46,.05,2.4),'#4a4f57',44,.03,2.5);
+add(box(5,3,.3),'#e58b6b',27,1.5,-3.1); door(27,'#8a5529');
+add(box(6,3,.3),'#7b6fd0',60,1.5,-3.1); door(60,'#bfe9e4'); add(box(6,.5,.6),'#ffc43d',60,3,-2.9);
+const car=new THREE.Group(); scene.add(car); car.position.set(30,0,2.5);
+add(box(2.4,.6,1.3),'#e23b3b',0,.6,0,car); add(box(1.3,.55,1.2),'#9fdcf5',0,1.15,0,car);
+for(const x of[-.8,.8])for(const z of[-.65,.65])add(cyl(.3,.2),'#222222',x,.3,z,car).rotation.x=1.57;
+
+const goods=[{n:'تفاح',p:10,x:87,c:'#6fbf3a',g:ball(.25)},{n:'خبز',p:15,x:89,c:'#d99a4e',g:box(.6,.3,.35)},{n:'عصير',p:20,x:91,c:'#ff8a1f',g:cyl(.18,.55)}];
+const bag=[], stored=new Set();
+goods.forEach(o=>o.table=new THREE.Object3D());
+let drive=null, wasNear=false, left=20, dead=0, spare=0;
+const boom=[], KEY='bisura-save';
+function save(){try{localStorage.setItem(KEY,JSON.stringify({money,size,pay,c1,c2,spare,s:goods.map(o=>stored.has(o)),u:goods.map(o=>used.has(o))}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return;
+  ({money,size,pay,c1,c2}=d);spare=d.spare||0;goods.forEach((o,i)=>{if(d.s[i]&&!d.u[i])stored.add(o)});if(!stored.size&&money<10)money=50;food.scale.setScalar(1+(size-1)*.25)}catch(e){}}
+function explode(){
+  state='dead'; dead=3.5; $('count').textContent=''; man.rotation.set(-Math.PI/2,0,0); man.position.y=.4;
+  for(let i=0;i<40;i++){const m=add(ball(.14),['#ff6b4a','#ffc43d','#ffffff','#7fd0ff'][i%4],man.position.x,1,man.position.z);boom.push({m,x:Math.random()*6-3,y:Math.random()*6+2,z:Math.random()*6-3})}
+  talk('بوووم! ما لحقت على الحمام'); ui();
+}
+function reset(){
+  boom.splice(0).forEach(b=>scene.remove(b.m));
+  money=50;spare=0;size=pay=1;c1=20;c2=30;stored.clear();used.clear();clearMine();basket.length=0;closet.clear();write('bisura-closet',[]);food.visible=true;food.scale.setScalar(1);
+  man.rotation.set(0,0,0);man.position.set(0,0,1);state='eat';say('بدينا من جديد، روح كُل');ui();
+}
+function go(x,z){man.position.set(x,0,z)}
+const item=()=>null;
+const atFridge=()=>bag.length&&near(-4.5,-2,.9);
+// الثلاجة المقربة
+const fr=document.createElement('div'); let busy=false;
+fr.style.cssText='position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,30,40,.85);color:#fff';
+const used=new Set();
+fr.innerHTML='<b id="frm" aria-live="polite"></b><div id="frs" style="width:min(88vw,360px);min-height:240px;background:#eaf7ff;border:12px solid #cfd8e0;border-radius:18px;color:#123c46"></div><button id="frx" style="background:#ffc43d;color:#123c46">سكر الثلاجة</button>';
+document.body.appendChild(fr);
+const close=()=>fr.style.display='none';
+fr.querySelector('#frx').onclick=()=>{if(!busy)close()};
+function openFridge(){
+  for(const k in keys)keys[k]=0;
+  fr.style.display='flex';
+  const have=goods.filter(o=>stored.has(o)&&!used.has(o));
+  $('frm').textContent=have.length?'اضغط على الشي اللي تبيه':'الثلاجة فاضية، اشتر من البقالة';
+  $('frs').innerHTML='<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:10px">'+have.map(o=>{const i=goods.indexOf(o);return '<button data-g="'+i+'" aria-label="'+o.n+'" style="background:none;font-size:2.8rem">'+icons[i]+'</button>'}).join('')+'</div>';
+  $('frs').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>take(b,goods[b.dataset.g]));
+}
+function take(b,o){
+  if(busy)return;
+  if(state!=='eat'){$('frm').textContent='خلص الحمام أول';return}
+  busy=true;
+  const r=b.getBoundingClientRect(), h=document.createElement('div');
+  h.textContent='✋'; h.style.cssText='position:fixed;z-index:6;font-size:4rem;left:'+r.left+'px;top:'+innerHeight+'px';
+  document.body.appendChild(h);
+  const up=r.top+30-innerHeight;
+  h.animate([{transform:'translateY(0)'},{transform:'translateY('+up+'px)',offset:.45},{transform:'translateY('+up+'px)',offset:.55},{transform:'translateY(0)'}],{duration:1400,easing:'ease-in-out'});
+  setTimeout(()=>b.animate([{transform:'translateY(0)'},{transform:'translateY('+(-up)+'px)'}],{duration:630,easing:'ease-in-out'}),770);
+  setTimeout(()=>{h.remove();close();busy=false;stored.delete(o);if(o===goods[0]&&spare>0){spare--;stored.add(o)}startEating(o.c)},1400);
+}
+function startEating(c){
+  held.material.color.set(c); state='eating'; timer=3.2; man.position.y=0; man.rotation.y=0; say('همممم... قضمة قضمة'); ui();
+}
+// اللقمة واليد
+const held=add(ball(.2),'#e23b3b',0,1.3,.5,man), hand=add(ball(.13),'#e2ad88',.2,1.2,.5,man);
+held.visible=hand.visible=false;
+// سقف وجدران وأنوار البيت
+for(const [w,d,x,z] of [[13.4,.2,0,5.1],[.2,8.4,-6.7,1],[.2,8.4,6.7,1]])add(box(w,4.3,d),'#a8c9df',x,2.15,z);
+add(box(13.4,1.4,.2),'#8fb4d0',0,3.55,-3.1);
+add(box(13.4,.1,8.4),'#fdfaf2',0,4.3,1).material=new THREE.MeshBasicMaterial({color:'#f4efe3'});
+for(const x of[-3.5,3.5]){add(ball(.25),'#ffffff',x,4.1,.5).material=new THREE.MeshBasicMaterial({color:'#fff3a0'});const l=new THREE.PointLight(0xffe9b0,.45,11);l.position.set(x,3.6,.5);scene.add(l)}
+// الدولاب
+add(box(.8,2.6,1.7),'#b9773f',-6.2,1.3,2.5);
+for(const z of[2.35,2.65]){add(box(.04,2.3,.04),'#8a5529',-5.78,1.3,2.5);add(ball(.06),'#ffc43d',-5.76,1.3,z)}
+// معرض السيارات
+add(box(7,3,.3),'#4fb6ff',43,1.5,-3.1); add(box(4,.5,.6),'#ffffff',43,3.1,-2.9);
+['#ffc43d','#6fbf3a','#b28cff'].forEach((c,i)=>{const x=41+i*2;add(box(1.5,.4,.8),c,x,.5,-2.2);add(box(.8,.35,.7),'#9fdcf5',x,.85,-2.2);for(const a of[-.5,.5])add(cyl(.2,.9),'#222222',x+a,.2,-2.2).rotation.x=1.57});
+// أغراض زيادة بالبقالة
+[['موز',12,'#ffd91a'],['جزر',8,'#ff8a1f'],['حليب',14,'#f4f4f4'],['بيض',18,'#f1dcc0'],['بسكوت',16,'#a86f45'],['آيسكريم',25,'#ff8fc0']].forEach(([n,p,c],i)=>{const x=87+(i%3)*2;goods.push({n,p,c,x,table:new THREE.Object3D()});});
+const icons=['🍎','🍞','🧃','🍌','🥕','🥛','🥚','🍪','🍦'];
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// اللبس
+const wear=read('bisura-look',{face:0,skin:0,hair:0,hc:0,top:0,tc:0,bot:0,bc:0});
+const cols=['#4a7a4e','#2b3a5c','#e23b3b','#ff8fc0','#b28cff','#4fb6ff','#ffc43d','#222222','#ffffff','#ff8a1f'];
+const skins=['#e2ad88','#f6d0b1','#c68b62','#8d5a3b'], hairs=['#4a2d20','#111111','#e6b84c','#b5451f','#ff8fc0','#4fb6ff'];
+const headParts=head.children.slice(), body=man.children[0];
+const glasses=[-.14,.14].map(x=>add(box(.2,.14,.03),'#111111',x,.05,.43,head));
+const star=add(ball(.13),'#ffc43d',0,1.45,.24,man), stripes=[1.15,1.45].map(y=>add(box(.82,.1,.47),'#ffffff',0,y,0,man));
+const skirt=add(new THREE.CylinderGeometry(.4,.65,.6,20),'#4a7a4e',0,.72,0,man);
+const paint=(m,c)=>m.material.color.set(c);
+function dress(){
+  const hc=hairs[wear.hc];
+  headParts.slice(0,4).forEach((m,i)=>{paint(m,hc);m.visible=[true,i===0,i===0||i===3,false][wear.hair]});
+  paint(head,skins[wear.skin]); arms.forEach(a=>{paint(a.children[0],cols[wear.tc]);paint(a.children[1],skins[wear.skin])});
+  const mouth=headParts[4]; mouth.scale.set(wear.face===2?.6:1,[1,4,4,1][wear.face],1);
+  glasses.forEach(g=>g.visible=wear.face===3);
+  paint(body,cols[wear.tc]); star.visible=wear.top===1; stripes.forEach(m=>m.visible=wear.top===2);
+  skirt.visible=wear.bot===2; paint(skirt,cols[wear.bc]);
+  legs.forEach(g=>{const l=g.children[0];paint(l,wear.bot?skins[wear.skin]:cols[wear.bc]);if(wear.bot===1)paint(l,cols[wear.bc]);l.scale.y=wear.bot===1?.55:1;l.position.y=wear.bot===1?-.23:-.42;g.children[2]&&(g.children[2].visible=wear.bot===1)});
+}
+legs.forEach(g=>add(box(.2,.5,.22),skins[0],0,-.55,0,g));
+dress();
+// قائمة عامة
+const pn=document.createElement('div');
+pn.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:6;max-height:46%;overflow:auto;display:none;background:var(--bg);color:var(--ink);padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0;text-align:center';
+document.body.appendChild(pn);
+function row(list){const d=document.createElement('div');d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px';list.forEach(([t,fn,bg])=>{const b=document.createElement('button');b.textContent=t;if(bg){b.style.cssText='background:'+bg+';width:36px;height:36px;border:2px solid var(--ink);border-radius:50%';b.setAttribute('aria-label','لون')}b.onclick=fn;d.appendChild(b)});pn.appendChild(d)}
+function open(title,...rows){for(const k in keys)keys[k]=0;pn.textContent='';const h=document.createElement('b');h.textContent=title;pn.appendChild(h);rows.forEach(row);row([['سكر',()=>pn.style.display='none']]);pn.style.display='block'}
+const set=(k,v)=>()=>{wear[k]=v;dress();write('bisura-look',wear)};
+const names=(k,a)=>a.map((t,i)=>[t,set(k,i)]), swatch=(k,a)=>a.map((c,i)=>['',set(k,i),c]);
+const tabs={face:['الوجه',()=>[names('face',['ابتسامة','ضحكة','متفاجئ','نظارة']),swatch('skin',skins)]],hair:['الشعر',()=>[names('hair',['طويل','قصير','خلفي','بدون']),swatch('hc',hairs)]],top:['البلوزة',()=>[names('top',['سادة','بنقطة','مخططة']),swatch('tc',cols)]],bot:['البنطلون',()=>[names('bot',['طويل','شورت','تنورة']),swatch('bc',cols)]]};
+function wardrobe(k='top'){man.rotation.set(0,Math.PI/2,0);open('تغيير اللبس (كله مجاني)',Object.keys(tabs).map(t=>[tabs[t][0],()=>wardrobe(t)]),...tabs[k][1]())}
+function market(msg){open(msg||'البقالة، فلوسك '+money+' ريال',goods.filter(o=>!o.m).map((o,i)=>[icons[i]+' '+o.n+' '+o.p,()=>{
+  if(stored.has(o))return market('عندك '+o.n+' بالثلاجة');
+  if(money<o.p)return market('فلوسك ما تكفي');
+  money-=o.p;stored.add(o);ui();market('شريت '+o.n+'! باقي '+money+' ريال')}]))}
+paint(car.children[0],read('bisura-car','#e23b3b'));
+function dealer(msg){open(msg||'معرض السيارات، فلوسك '+money+' ريال',[['صفرا 100','#ffc43d',100],['خضرا 200','#6fbf3a',200],['بنفسجية 300','#b28cff',300]].map(([t,c,p])=>[t,()=>{
+  if(money-p<10)return dealer('فلوسك ما تكفي');
+  money-=p;paint(car.children[0],c);write('bisura-car',c);ui();dealer('مبروك السيارة!')}]))}
+// السوق: المركز 130
+function sign(t,x,y,z,w,h){const c=document.createElement('canvas');c.width=256;c.height=Math.round(256*h/w);const g=c.getContext('2d');g.fillStyle='#fff8e6';g.fillRect(0,0,256,c.height);g.fillStyle='#123c46';g.font='bold '+Math.min(52,c.height*.65)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,128,c.height/2,246);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:2}));m.position.set(x,y,z);scene.add(m);return m}
+add(box(30,.2,20),'#f7e6c8',130,-.1,-4);
+for(const [w,d,x,z] of [[13,.3,121.5,-14],[13,.3,138.5,-14],[.3,20,115,-4],[.3,20,145,-4],[30,.3,130,6]])add(box(w,4.5,d),'#a9cdf0',x,2.25,z);
+add(box(4,1.2,.4),'#8fb4e8',130,3.9,-14); sign('MARKET',130,3.9,-13.75,3,.9);
+add(box(9,.04,3.4),'#bcd6ee',130,.03,-4);
+for(const x of[117,127,133,143]){add(cyl(.35,.7),'#ffffff',x,.35,-13.2);add(ball(.55),'#5f9e3f',x,1.15,-13.2)}
+const solid=[], mine=new Set(read('bisura-mine',[])), prods=[];
+function counter(x,z,w,d,name){add(box(w,.8,d),'#e9e4ea',x,.4,z);add(box(w+.2,.12,d+.2),'#d9a066',x,.86,z);solid.push([x,z,w/2+.45,d/2+.45]);
+  if(name){const side=w<d, face=x<130?1:-1;for(let i=0;i<8;i++)add(box(side?1.4:w/8,.15,side?d/8:1.4),i%2?'#ffffff':'#7fb8ef',side?x:x-w/2+w/16+i*w/8,3,side?z-d/2+d/16+i*d/8:z);
+    const b=sign(name,side?x+face*.75:x,3.4,side?z:z+.75,3,.55);if(side)b.rotation.y=face*Math.PI/2}}
+counter(121,-12,7,1.2,'الملابس'); counter(139,-12,7,1.2,'الجوالات'); counter(116.6,-3,1.2,7,'الحلويات'); counter(143.4,-3,1.2,7,'الإكسسوارات');
+counter(126.5,-4,3.4,1.4); counter(133.5,-4,3.4,1.4);
+function product(n,p,x,z,use,make,side){const parts=make();sign(n+' '+p,side?x+side*.75:x,.6,side?z:z+(z<-8?.75:.82),1.2,.3).rotation.y=(side||0)*Math.PI/2;prods.push({n,p,use,x:side?x+side*1.4:x,z:side?z:z+(z<-8?1.4:1.3),parts})}
+const wearIt=(k,v)=>()=>{wear[k]=v;if(k==='bc')wear.bot=0;dress();write('bisura-look',wear)};
+[['بلوزة وردي',20,'tc',3],['بلوزة بيضا',20,'tc',8],['بلوزة سودا',25,'tc',7],['بنطلون أزرق',30,'bc',5],['بنطلون أحمر',30,'bc',2]].forEach(([n,p,k,v],i)=>product(n,p,118.3+i*1.35,-12,wearIt(k,v),()=>{const x=118.3+i*1.35,c=cols[v];add(box(.05,.3,.05),'#8a929c',x,2.5,-12);if(k==='tc'){add(box(.6,.8,.2),c,x,1.9,-12);add(box(1,.25,.2),c,x,2.15,-12)}else for(const a of[-.16,.16])add(box(.28,1,.2),c,x+a,1.8,-12)}));
+const hold=(m)=>{arms[0].add(m);m.visible=false;return m};
+const phone=hold(add(box(.18,.34,.06),'#222222',0,-.75,.15)), watch=hold(add(box(.25,.1,.29),'#ffc43d',0,-.52,0)), band=hold(add(box(.24,.06,.28),'#ff8fc0',0,-.42,0)), purse=hold(add(box(.3,.4,.45),'#ff8fc0',-.1,-.95,0));
+const give2=(m,c)=>()=>{mine.add(m===phone?'phone':m===watch?'watch':m===band?'band':'bag');paint(m,c);m.visible=true;write('bisura-mine',[...mine])};
+[['جوال وردي',150,'#ff8fc0'],['جوال أزرق',200,'#4fb6ff'],['جوال أبيض',300,'#ffffff'],['جوال أسود',400,'#222222']].forEach(([n,p,c],i)=>{const x=136.6+i*1.55;product(n,p,x,-12,give2(phone,c),()=>add(box(.4,.75,.1),c,x,1.3,-12))});
+[['شوكولاتة',8,'#7b4a22','🍫'],['حلاوة',6,'#ff6bb0','🍬'],['مصاصة',7,'#b28cff','🍭'],['عصير مانجو',10,'#ffb000','🥤']].forEach(([n,p,c,ic],i)=>{const z=-5.6+i*1.75,food={n,p,c,x:-999,table:new THREE.Object3D()};food.m=true;goods.push(food);icons.push(ic);
+  product(n,p,116.6,z,()=>stored.add(food),()=>{if(i===0)add(box(.5,.15,.7),c,116.6,1,z);else if(i===3)add(cyl(.2,.6),c,116.6,1.22,z);else{add(cyl(.04,.5),'#ffffff',116.6,1.15,z);add(ball(.24),c,116.6,1.5,z)}},1)});
+[['ساعة',60,watch,'#ffc43d'],['أسورة',30,band,'#4fb6ff'],['نظارة',40,null,'#222222']].forEach(([n,p,m,c],i)=>{const z=-5.2+i*2.2;product(n,p,143.4,z,m?give2(m,c):wearIt('face',3),()=>{if(m){add(cyl(.28,.15),c,143.4,1.05,z);add(cyl(.18,.17),'#ffffff',143.4,1.05,z)}else for(const a of[-.22,.22])add(box(.1,.25,.35),c,143.4,1.1,z+a)},-1)});
+const homeToys={};
+function toy(x,y,z,c){const a=[add(ball(.3),c,x,y,z),add(ball(.22),c,x,y+.42,z)];for(const d of[-.15,.15])a.push(add(ball(.09),c,x+d,y+.65,z));return a}
+[['أرنب',25,'#ffffff'],['دب',35,'#8a5a3b']].forEach(([n,p,c],i)=>{const x=125.7+i*1.6, t=toy(x,-50,3.8,c);t.forEach(m=>{m.position.x=-3+i*1.2+(m.position.x-x)});const set=()=>t.forEach((m,j)=>m.position.y=(mine.has(n)?.3:-50)+[0,.42,.65,.65][j]);homeToys[n]=set;
+  product(n,p,x,-4,()=>{mine.add(n);set();write('bisura-mine',[...mine])},()=>toy(x,1.22,-4,c))});
+[['شنطة وردي',50,'#ff8fc0'],['شنطة زرقا',50,'#4fb6ff']].forEach(([n,p,c],i)=>{const x=132.7+i*1.6;product(n,p,x,-4,give2(purse,c),()=>{add(box(.6,.45,.3),c,x,1.15,-4);add(box(.3,.25,.06),c,x,1.48,-4)})});
+[[phone,'phone','#4fb6ff'],[watch,'watch','#ffc43d'],[band,'band','#4fb6ff'],[purse,'bag','#ff8fc0']].forEach(([m,k,c])=>{m.visible=mine.has(k);paint(m,c)});
+Object.values(homeToys).forEach(f=>f());
+function clearMine(){mine.clear();write('bisura-mine',[]);[phone,watch,band,purse].forEach(m=>m.visible=false);Object.values(homeToys).forEach(f=>f())}
+const pick=()=>prods.find(o=>near(o.x,o.z,.75));
+function buy(o){if(o.good){if(stored.has(o.good)||basket.includes(o.good)||closet.has(o.n))return say('عندك '+o.n);basket.push(o.good);return say(o.n+' بالسلة! ادفع عند الكاشير')}
+  if(money<o.p)return say('فلوسك ما تكفي');money-=o.p;o.use();ui();say('شريت '+o.n+'!')}
+// مدخل السوق من الشارع
+add(box(12,.2,10),'#e9e4ea',71,-.09,0);add(box(7,4.6,.4),'#f4d7b5',70,2.3,-3.2);add(box(2.4,2.5,.1),'#f7e6c8',70,1.25,-2.95);sign('السوق',70,3.7,-2.9,4,1);
+for(const [x,c] of[[67,'#ff8fc0'],[73,'#7fb8ef']]){add(box(1.6,.8,.9),'#b9773f',x,.4,-.8);add(box(1.9,.2,1.3),c,x,2,-.8);for(const d of[-.75,.75])add(box(.08,1.3,.08),'#8a5529',x+d,1.4,-.8);for(let i=0;i<3;i++)add(ball(.18),'#5fae4a',x-.45+i*.45,.98,-.8)}
+for(const x of[23,31,38.5,48,54,65]){add(cyl(.2,1.4),'#8a5529',x,.7,-3.4);add(ball(.9),'#5f9e3f',x,2.1,-3.4);add(cyl(.07,2.6),'#2f3440',x+1,1.3,4.6);add(ball(.2),'#ffe27a',x+1,2.7,4.6)}
+for(let x=24;x<74;x+=2.5)add(box(1.2,.02,.12),'#ffffff',x,.07,2.5);
+for(let i=0;i<5;i++)add(box(.5,.02,2.2),'#ffffff',55+i*.9,.08,2.5);
+for(const x of[28,45,62])for(let i=0;i<3;i++)add(ball(1-i%2*.3),'#ffffff',x+i*1.1,8,-8);
+// البقالة الكبيرة (المركز 90)
+add(box(26,.2,20),'#f7e6c8',90,-.1,-4);
+for(const [w,d,x,z] of [[11.5,.3,82.75,-14],[11.5,.3,97.25,-14],[.3,20,77,-4],[.3,20,103,-4],[26,.3,90,6]])add(box(w,4.5,d),'#a9cdf0',x,2.25,z);
+add(box(3.4,1.5,.4),'#a9cdf0',90,3.75,-14); add(box(3.4,.25,.45),'#eef6ff',90,3,-14); for(const x of[88.4,91.6])add(box(.3,3,.45),'#eef6ff',x,1.5,-14);
+sign('🛒 البقالة',90,3.8,-13.75,3.6,.85);
+add(box(12,.04,3.6),'#bcd6ee',90,.03,-4.6);
+for(const [x,z] of[[78,-13],[88,-13],[92,-13],[99,-13],[102,1]]){add(cyl(.4,.8),'#ffffff',x,.4,z);add(ball(.6),'#5f9e3f',x,1.25,z)}
+const basket=[];
+function gitem(kind,c,x,y,z){if(kind==='can')return add(cyl(.18,.4),c,x,y+.2,z);if(kind==='ball')return add(ball(.2),c,x,y+.2,z);if(kind==='bottle'){add(cyl(.14,.5),c,x,y+.25,z);return add(cyl(.06,.15),'#ffffff',x,y+.57,z)}return add(box(.36,.5,.24),c,x,y+.25,z)}
+const find=n=>goods.find(o=>o.n===n&&!o.m);
+function stock(n,p,icon,c,kind,x,z,where){
+  let g=find(n); if(!g){g={n,p,c,x:-999,table:new THREE.Object3D()};goods.push(g);icons.push(icon)} g.p=p;
+  const side=where==='L'?1:where==='R'?-1:0;
+  if(where==='T')for(let i=0;i<4;i++)gitem(kind,c,x-.25+(i%2)*.5,.92,z-.25+(i>>1)*.5);
+  else for(const y of[.5,1.5,2.5]){add(box(side?.8:3.2,.08,side?2.8:.8),where==='R'?'#dff3ff':'#d9a066',x,y,z);for(let i=-2;i<3;i++)gitem(kind,c,side?x:x+i*.6,y,side?z+i*.52:z)}
+  if(!side&&where!=='T')for(const d of[-1.65,1.65])add(box(.1,3.2,.8),'#e8e0d8',x+d,1.6,z);
+  const tag=sign(n+' '+p+' ريال',side?x+side*.5:x,where==='T'?.55:.28,side?z:z+(where==='T'?.82:.55),where==='T'?1.4:1.7,.38); tag.rotation.y=side*Math.PI/2;
+  prods.push({n,p,good:g,x:x+side*1.3,z:side?z:z+1.4});
+}
+[['تونة',9,'🐟','#4f8fd0','can'],['فول',7,'🥫','#c0503a','can'],['ذرة',8,'🌽','#5fae4a','can']].forEach(([n,p,i,c,k],j)=>stock(n,p,i,c,k,79.8+j*3.4,-13.3,'B'));
+[['عصير',20,'🧃','#ff8a1f','bottle'],['عصير توت',12,'🍇','#8a4fc0','bottle'],['كيك',11,'🍰','#ff8fc0','box'],['بسكوت',16,'🍪','#e2603a','box']].forEach(([n,p,i,c,k],j)=>stock(n,p,i,c,k,77.7,-10+j*3.2,'L'));
+[['حليب',14,'🥛','#f4f4f4','box'],['ماء',3,'💧','#7fd0ff','bottle'],['مشروب غازي',5,'🥤','#d92b3a','can']].forEach(([n,p,i,c,k],j)=>stock(n,p,i,c,k,102.3,-9+j*3.2,'R'));
+add(box(.1,3.2,10),'#8fb4c8',102.8,1.6,-5.8);
+for(const z of[-10.6,-7.4,-4.2,-1])add(box(.12,3.1,.12),'#e8eef2',101.8,1.55,z); add(box(.9,.3,9.8),'#e8eef2',102.3,3.2,-5.8);
+for(const x of[86,94])for(const z of[-5,1]){add(box(4.6,.14,1.4),'#d9a066',x,.85,z);add(box(4,.8,1),'#f4eee6',x,.4,z);solid.push([x,z,2.55,1])}
+[['تفاح',5,'🍎','#e23b3b','ball',84.5,-5],['تفاح أخضر',5,'🍏','#7fc63a','ball',86,-5],['موز',12,'🍌','#ffd91a','box',87.5,-5],['شيبس',7,'🥔','#4f8fd0','box',93,-5],['شيبس حار',7,'🌶','#e2503a','box',95,-5],['خبز',15,'🍞','#d99a4e','box',84.9,1],['بيض',18,'🥚','#f1dcc0','ball',87.1,1],['جزر',8,'🥕','#ff8a1f','can',92.9,1],['برتقال',9,'🍊','#ff9a2e','ball',95.1,1],['آيسكريم',25,'🍦','#ff8fc0','can',99,.5],['جبن',13,'🧀','#ffdf6b','box',99,-3]].forEach(([n,p,i,c,k,x,z])=>stock(n,p,i,c,k,x,z,'T'));
+for(const z of[.5,-3]){add(box(1.4,.8,1),'#f4eee6',99,.4,z);add(box(1.6,.14,1.2),'#d9a066',99,.85,z);solid.push([99,z,1.1,.9])}
+// الكاشير
+add(box(3.6,1,1.1),'#f4eee6',95.8,.5,-11.6); add(box(3.8,.12,1.3),'#d9a066',95.8,1.06,-11.6); add(box(.2,.3,.2),'#222222',95,1.27,-11.6); add(box(1,.65,.12),'#222222',95,1.7,-11.6);
+add(box(.7,.9,.4),'#ff6b4a',96.6,1.3,-12.6); add(ball(.32),'#e2ad88',96.6,2.05,-12.6); sign('الكاشير',95.8,.55,-11,2,.45); solid.push([95.8,-11.6,2.2,.9]);
+const nearCash=()=>near(95.8,-10,1.4)||near(176.5,-9.8,1.4), total=()=>basket.reduce((t,o)=>t+o.p,0);
+function bagPanel(msg){open(msg||'فلوسك '+money+' ريال، الحساب '+total()+' ريال',
+  [['في السلة (اضغط للإرجاع):',()=>{}],...basket.map((o,i)=>[(icons[goods.indexOf(o)]||'👕')+' '+o.n+' '+o.p,()=>{basket.splice(i,1);bagPanel()}])],
+  [['في البيت:',()=>{}],...[...stored].map(o=>[(icons[goods.indexOf(o)]||'👕')+' '+o.n,()=>{}])])}
+function checkout(){const t=total();if(money<t)return bagPanel('فلوسك ما تكفي، رجّع شي');money-=t;basket.splice(0).forEach(o=>o.k?closet.add(o.n):stored.add(o));write('bisura-closet',[...closet]);ui();say('دفعت '+t+' ريال! الأغراض صارت بحقيبتك')}
+const bb=document.createElement('button');bb.textContent='🛍';bb.setAttribute('aria-label','حقيبة المشتريات');
+bb.style.cssText='position:fixed;top:calc(70px + env(safe-area-inset-top,0px));left:10px;width:54px;height:54px;border-radius:50%;font-size:1.5rem;z-index:3';
+bb.onclick=()=>bagPanel();document.body.appendChild(bb);
+// محل الملابس (المركز 170)
+add(box(26,.2,20),'#f7e6c8',170,-.1,-4);
+for(const [w,d,x,z] of [[11.5,.3,162.75,-14],[11.5,.3,177.25,-14],[.3,20,157,-4],[.3,20,183,-4],[26,.3,170,6]])add(box(w,4.5,d),'#a9cdf0',x,2.25,z);
+add(box(3.4,1.5,.4),'#a9cdf0',170,3.75,-14); for(const x of[168.4,171.6])add(box(.3,3,.45),'#eef6ff',x,1.5,-14);
+sign('محل الملابس',170,3.8,-13.75,3.8,.85); add(box(12,.04,3.6),'#bcd6ee',170,.03,-4.6);
+for(const x of[167.4,172.6,181.6]){add(cyl(.4,.8),'#ffffff',x,.4,-13);add(ball(.6),'#5f9e3f',x,1.25,-13)}
+const closet=new Set(read('bisura-closet',[]));
+function cloth(type,color,x,y,z,ry){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);
+  add(box(.06,.3,.06),'#8a929c',0,.6,0,g);
+  if(type==='top'){add(box(.65,.85,.24),color,0,0,0,g);for(const d of[-1,1])add(box(.22,.7,.2),color,d*.43,.02,0,g).rotation.z=d*.3;add(box(.25,.08,.26),'#f7e6c8',0,.42,0,g)}
+  else{add(box(.65,.25,.22),color,0,.35,0,g);for(const d of[-.18,.18])add(box(.29,.95,.22),color,d,-.2,0,g)}}
+function piece(n,p,k,v,bot,px,pz){prods.push({n,p,x:px,z:pz,good:{n,p,k,v,bot}})}
+const hang=(type,list,where)=>list.forEach(([n,p,v],j)=>{
+  const side=where==='L'?1:where==='R'?-1:0, x=side===1?157.6:side===-1?182.4:159+j*2, z=side?-10+j*2.6:-13.4;
+  cloth(type,cols[v],x,1.9,z,side*Math.PI/2);
+  sign(n+' '+p+' ريال',x+side*.25,.85,z+(side?0:.25),1.8,.38).rotation.y=side*Math.PI/2;
+  piece(n,p,type==='top'?'tc':'bc',v,0,x+side*1.3,side?z:z+1.5)});
+add(box(8.4,.1,.1),'#b9773f',162,2.7,-13.4); for(const x of[157.6,182.4])add(box(.1,.1,12.4),'#b9773f',x,2.7,-4.8);
+hang('top',[['بلوزة وردي',20,3],['بلوزة بيضا',20,8],['بلوزة سماوي',25,5],['بلوزة سودا',30,7]],'B');
+hang('top',[['قميص أخضر',18,0],['قميص أحمر',22,2],['قميص بنفسجي',22,4],['قميص أصفر',18,6],['قميص برتقالي',18,9]],'L');
+hang('pants',[['بنطلون كحلي',30,1],['بنطلون أزرق',30,5],['بنطلون أسود',35,7],['بنطلون أبيض',35,8],['بنطلون أحمر',28,2]],'R');
+for(const x of[166,174]){add(box(4.6,.14,1.4),'#d9a066',x,.85,-5);add(box(4,.8,1),'#f4eee6',x,.4,-5);solid.push([x,-5,2.55,1])}
+[['شورت وردي',15,3,1,164.5],['شورت أزرق',15,5,1,167.3],['تنورة سودا',25,7,2,172.7],['تنورة وردي',25,3,2,175.5]].forEach(([n,p,v,bot,x])=>{for(let i=0;i<3;i++)add(box(1,.14,.7),cols[v],x,1+i*.17,-5);sign(n+' '+p+' ريال',x,.55,-4.25,1.6,.38);piece(n,p,'bc',v,bot,x,-3.6)});
+add(box(3.6,1,1.1),'#f4eee6',176.5,.5,-11.4); add(box(3.8,.12,1.3),'#d9a066',176.5,1.06,-11.4); add(box(1,.65,.12),'#222222',175.7,1.7,-11.4); add(box(.2,.3,.2),'#222222',175.7,1.27,-11.4); sign('الكاشير',176.5,.55,-10.8,2,.45); solid.push([176.5,-11.4,2.2,.9]);
+// غرفة القياس
+for(const x of[158.3,162.1]){add(box(.15,3,2.4),'#e9e4ea',x,1.5,4.3);for(let i=0;i<3;i++)add(cyl(.17,2.7),i%2?'#ff8fc0':'#ff6ba8',x+(x<160?.25+i*.28:-.25-i*.28),1.4,3.1)}
+add(box(3.9,.12,.12),'#b9773f',160.2,2.85,3.1); sign('غرفة القياس',160.2,3.2,3.1,2.4,.45);
+const nearFit=()=>near(160.2,3.8,1.3);
+const putOn=o=>{wear[o.k]=o.v;if(o.k==='bc')wear.bot=o.bot;dress();write('bisura-look',wear)};
+function fitting(){const mine2=prods.filter(o=>o.good&&o.good.k&&closet.has(o.n));man.rotation.set(0,0,0);open(mine2.length?'اختاري وش تلبسين':'ما عندك ملابس جديدة، اشتري أول',mine2.map(o=>[o.n,()=>putOn(o.good)]))}
+// واجهة المحل بالشارع
+add(box(4,3.2,.3),'#ffb3cf',34.5,1.6,-3.1); add(box(1.6,2.2,.1),'#f7e6c8',34.5,1.1,-2.9); sign('ملابس',34.5,2.75,-2.9,2.6,.7);
+const nearWard=()=>state==='eat'&&near(-5.2,2.5,1.2), nearDealer=()=>near(43,-1.2,1.8);
+function label(){
+  if(nearCash()&&basket.length)return 'ادفع '+total();
+  const g=pick(); if(g)return (g.good?'خذ ':'اشتري ')+''+g.n+' ('+g.p+')';
+  if(nearFit())return 'غرفة القياس';
+  if(nearWard())return 'تغيير اللبس';
+  if(nearDealer())return 'اشتري سيارة';
+  const o=item(); if(o)return 'تسوّق';
+  
+  return {eat:'كُل',run:'اقعد بالحمام',sit:'...',flush:'اسحب السيفون',wash:'اغسل يدينك',washing:'...',eating:'...',dead:'...',coins:'اجمع الفلوس'}[state];
+}
+const coins=[], keys={}; let state='eat', money=50, size=1, pay=1, timer=0, step=0, c1=20, c2=30;
+const say=t=>$('msg').textContent=t;
+// صوت الولد: صوت الجهاز العربي بنبرة عالية
+function talk(t){
+  say(t);
+  try{
+    if(localStorage.getItem('bisura-mute'))return;speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang='ar-SA'; u.pitch=1.8; u.rate=1.15;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ar')); if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function ui(){
+  save();
+  $('money').textContent=money;
+  $('act').textContent=label();
+  $('b1').textContent='تاكل أكثر ('+c1+')'; $('b2').textContent='فلوس أكثر ('+c2+')';
+  $('b1').disabled=money<c1+10; $('b2').disabled=money<c2+10;
+}
+const near=(x,z,d)=>Math.hypot(man.position.x-x,man.position.z-z)<d;
+function act(){
+  if(drive!==null)return;
+  const o=item();
+  if(o)return market();
+  if(nearCash()&&basket.length)return checkout();
+  if(pick())return buy(pick());
+  if(nearFit())return fitting();
+  if(nearWard())return wardrobe();
+  if(nearDealer())return dealer();
+  if(state==='eat'){
+    return;
+    state='eating'; timer=3.2; man.position.y=0; man.rotation.y=0; food.visible=false; held.material.color.set('#e23b3b'); say('هممم... قضمة قضمة');
+  }else if(state==='run'){
+    if(!near(4,-2,2))return say('بسرعة! الحمام على اليمين');
+    state='sit'; timer=2; man.position.set(4,-.15,-1.9); man.rotation.y=0; say('إممممم...');
+  }else if(state==='flush'){
+    state='wash'; poop.visible=false; water.scale.setScalar(.2); talk('فششش! لازم أغسل يديني');
+  }else if(state==='wash'){
+    if(!near(2.4,-1.8,1.2))return say('روح للمغسلة');
+    state='washing'; timer=1.8; go(2.4,-1.95); man.rotation.y=Math.PI; say('نغسل... فرك فرك');
+  }
+  ui();
+}
+$('act').onclick=act;
+$('b1').onclick=()=>{money-=c1;size++;c1*=2;say('صرت تاكل أكثر!');ui()};
+$('b2').onclick=()=>{money-=c2;pay++;c2*=2;say('كل عملة صارت تسوى أكثر!');ui()};
+const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+addEventListener('keydown',e=>{if(map[e.code]){keys[map[e.code]]=1;e.preventDefault()}if(e.code==='KeyE')act()});
+addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+const joy=$('joy'), knob=$('knob'); let finger=null;
+function stick(e){
+  const r=joy.getBoundingClientRect();
+  let x=(e.clientX-r.left-r.width/2)/45, y=(e.clientY-r.top-r.height/2)/45;
+  const n=Math.max(1,Math.hypot(x,y)); x/=n; y/=n;
+  keys.jx=Math.abs(x)>.15?x:0; keys.jy=Math.abs(y)>.15?y:0;
+  knob.style.transform='translate('+x*34+'px,'+y*34+'px)';
+}
+function release(){finger=null;keys.jx=keys.jy=0;knob.style.transform=''}
+joy.onpointerdown=e=>{finger=e.pointerId;joy.setPointerCapture(finger);stick(e)};
+joy.onpointermove=e=>{if(e.pointerId===finger)stick(e)};
+joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=release;
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(view);
+let vy=0, air=false;
+let yaw=0, pitch=.55, look=null;
+view.style.touchAction='none';
+view.onpointerdown=e=>{if(look)return;look={id:e.pointerId,x:e.clientX,y:e.clientY};view.setPointerCapture(e.pointerId)};
+view.onpointermove=e=>{if(!look||e.pointerId!==look.id)return;yaw-=(e.clientX-look.x)*.008;pitch=Math.max(.25,Math.min(1.25,pitch+(e.clientY-look.y)*.006));look.x=e.clientX;look.y=e.clientY};
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(look&&e.pointerId===look.id)look=null};
+const walls=scene.children.filter(m=>m.isMesh&&(m.position.z<=-2.75||Math.abs(m.position.x)===6.5));
+const canJump=()=>drive===null&&fr.style.display==='none'&&['eat','run','flush','wash','coins'].includes(state);
+function jump(){if(!air&&canJump()){air=true;vy=6}}
+$('jump').onpointerdown=jump;
+$('jump').onclick=e=>{if(e.detail===0)jump()};
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();jump()}});
+let extras=()=>{};
+const clock=new THREE.Clock();
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05), p=man.position;
+  const ix=(keys.right||0)-(keys.left||0)+(keys.jx||0), iz=(keys.down||0)-(keys.up||0)+(keys.jy||0), dx=ix*Math.cos(yaw)+iz*Math.sin(yaw), dz=iz*Math.cos(yaw)-ix*Math.sin(yaw), moving=(dx||dz)&&state!=='sit'&&state!=='washing'&&state!=='eating'&&state!=='dead'&&drive===null&&fr.style.display==='none'&&pn.style.display==='none';
+  if(moving){
+    const v=(state==='run'?6:4)*dt/Math.max(1,Math.hypot(dx,dz));
+    const [lo,hi,zl,zh]=p.x<15?[-6,6,-2,4]:p.x<75?[24,74,-2,14]:p.x<105?[78,102,-13.4,5]:p.x<155?[116,144,-13.4,5]:[158,182,-13.4,5];
+    p.x=Math.max(lo,Math.min(hi,p.x+dx*v)); p.z=Math.max(zl,Math.min(zh,p.z+dz*v));
+    for(const [x,z,w,d] of solid){const a=p.x-x,b=p.z-z;if(Math.abs(a)<w&&Math.abs(b)<d){if(w-Math.abs(a)<d-Math.abs(b))p.x=x+Math.sign(a||1)*w;else p.z=z+Math.sign(b||1)*d}}
+    man.rotation.y=Math.atan2(dx,dz); step+=dt*12;
+  }
+  legs[0].rotation.x=moving?Math.sin(step)*.7:(state==='sit'?-1.5:0);
+  legs[1].rotation.x=moving?-legs[0].rotation.x:(state==='sit'?-1.5:0);
+  const wash=state==='washing';
+  arms.forEach((a,i)=>a.rotation.x=wash?-1.2+Math.sin(timer*20+i*3)*.2:moving?Math.sin(step+i*Math.PI)*.6:0);
+  drops.forEach((d,i)=>{d.visible=wash;d.position.y=1.25-((clock.elapsedTime*1.5+i/3)%1)*.28});
+  const eatingNow=state==='eating';
+  held.visible=hand.visible=eatingNow;
+  if(eatingNow){
+    timer-=dt;
+    const t=3.2-timer, bite=Math.min(3,Math.floor(t/.8)), u=Math.sin(Math.min(1,(t%.8)/.8)*Math.PI);
+    held.scale.setScalar(1-bite*.23); held.position.set(.3-.3*u,1.35+.6*u,.55);
+    hand.position.set(held.position.x+.18,held.position.y-.1,.55); arms[1].rotation.set(-.7-1.3*u,0,-.4*u);
+    head.rotation.x=u>.9?.15:0;
+    if(timer<=0){state='run';head.rotation.x=0;arms[1].rotation.set(0,0,0);talk('بسرعة بسرعة! أبي الحمام! شوي وأموت!');ui()}
+  }
+  if(wash){timer-=dt;if(timer<=0){state='coins';talk('يديني نظيفة!');
+    for(let i=0;i<4+size;i++){const c=add(cyl(.28,.08),'#ffc43d',Math.random()*5-2.5,.5,Math.random()*3);c.rotation.x=1.57;coins.push(c)}ui()}}
+  if(state==='run'){left-=dt;$('count').textContent='⏱ '+Math.ceil(left);if(left<=0)explode()}
+  else{if(state!=='dead')left=20;$('count').textContent=''}
+  if(state==='dead'){dead-=dt;boom.forEach(b=>{b.y-=10*dt;b.m.position.x+=b.x*dt;b.m.position.z+=b.z*dt;b.m.position.y=Math.max(.1,b.m.position.y+b.y*dt)});if(dead<=0)reset()}
+  if(state==='sit'){timer-=dt;if(timer<=0){state='flush';poop.visible=true;poop.scale.set(1,1,1);p.set(2.6,0,-1);talk('ارتحت!');ui()}}
+  water.scale.lerp(new THREE.Vector3(1,1,1),dt*2);
+  for(let i=coins.length-1;i>=0;i--){const c=coins[i];c.rotation.z+=dt*3;
+    if(near(c.position.x,c.position.z,.7)){scene.remove(c);coins.splice(i,1);money+=5*pay;
+      if(!coins.length){state='eat';food.visible=true;food.scale.setScalar(1+(size-1)*.25);say('جمعتها كلها! كل من الثلاجة أو روح البقالة')}
+      ui()}}
+  if(drive!==null){
+    car.position.x+=Math.sign(drive-car.position.x)*Math.min(9*dt,Math.abs(drive-car.position.x));
+    if(car.position.x===drive){go(drive,.8);man.visible=true;say(drive>45?'وصلنا البقالة! ادخل من الباب':'وصلنا البيت! ادخل من الباب');drive=null}
+  }else{
+    if(state==='eat'&&near(0,-2,.8)){go(27,-.5);say('طلعت للشارع! اركب السيارة')}
+    else if(near(27,-2,.8)){go(0,-.8);say('رجعت البيت')}
+    else if(near(70,-2,1.2)){go(130,2);yaw=0;say('أهلاً بالسوق! الباب بالنص قدامك')}
+    else if(near(130,-13.4,1.3)){go(70,-.5);say('طلعت من السوق')}
+    else if(near(34.5,-2,.9)){go(170,2.5);yaw=0;say('اختاري ملابسك وادفعي عند الكاشير')}
+    else if(near(170,-13.4,1.1)){if(basket.length){go(170,-11.5);say('ادفع عند الكاشير أول')}else{go(34.5,-.5);say('طلعت من محل الملابس')}}
+    else if(near(60,-2,.8)){go(90,2.5);yaw=0;say('خذ أغراضك وادفع عند الكاشير')}
+    else if(near(90,-13.4,1.1)){if(basket.length){go(90,-11.5);say('ادفع عند الكاشير أول')}else{go(60,-.5);say('اركب السيارة وارجع')}}
+    else if(near(car.position.x,2.5,1.3)){drive=car.position.x<45?58:30;man.visible=false;say('برررم!')}
+  }
+  const nf=near(-4.5,-2,.9)&&state==='eat'; if(nf&&!wasNear&&fr.style.display==='none')openFridge(); wasNear=nf;
+  const t=label(); if($('act').textContent!==t)$('act').textContent=t;
+  const show=drive===null&&(!!item()||nearWard()||nearFit()||nearDealer()||!!pick()||(nearCash()&&basket.length>0)||((state==='run'||state==='flush')&&near(4,-2,2.2))||(state==='wash'&&near(2.4,-1.8,1.2)));
+  $('act').style.visibility=show?'visible':'hidden';
+  if(!canJump())air=false;
+  if(air){vy-=16*dt;p.y+=vy*dt;if(p.y<=0){p.y=0;air=false}}
+  const fx=drive!==null?car.position.x:p.x, mid=fx<15?0:fx<75?fx:90, cx=mid+(fx-mid)*.5;
+  const far=cam.aspect<1?1.9:1.1;
+  if(state==='eating'){cam.position.set(p.x,2.6,p.z+(cam.aspect<1?5:3.8));cam.lookAt(p.x,1.7,p.z)}else{
+  const o=drive!==null?car.position:p, d=cam.aspect<1?8:6.5, h=Math.cos(pitch)*d;
+  cam.position.set(o.x+Math.sin(yaw)*h,1.2+Math.sin(pitch)*d,o.z+Math.cos(yaw)*h); cam.lookAt(o.x,1.3,o.z);
+  if(o.x>155){const c=cam.position;c.x=Math.max(157.5,Math.min(182.5,c.x));c.z=Math.max(-13.5,Math.min(5.7,c.z));cam.lookAt(o.x,1.3,o.z)}
+  if(o.x>105&&o.x<155){const c=cam.position;c.x=Math.max(115.5,Math.min(144.5,c.x));c.z=Math.max(-13.5,Math.min(5.6,c.z));cam.lookAt(o.x,1.3,o.z)}
+  if(o.x>75&&o.x<105){const c=cam.position;c.x=Math.max(77.5,Math.min(102.5,c.x));c.z=Math.max(-13.5,Math.min(5.7,c.z));cam.lookAt(o.x,1.3,o.z)}
+  if(o.x<15){const c=cam.position;c.x=Math.max(-6.4,Math.min(6.4,c.x));c.z=Math.max(-2.8,Math.min(4.9,c.z));c.y=Math.min(3.9,c.y);cam.lookAt(o.x,1.3,o.z)}
+  if(pn.style.display!=='none'&&o.x<0&&nearWard()){cam.position.set(o.x+3.8,2,o.z);cam.lookAt(o.x,.5,o.z)}}
+  const zone=x=>x<15?0:x<75?1:x<105?2:x<155?3:4, here=zone((drive!==null?car:man).position.x);
+  scene.children.forEach(m=>{if(!m.isLight&&m!==man&&!drops.includes(m))m.visible=zone(m.position.x)===here&&m!==poop||(m===poop&&here===0&&state==='flush')});
+  extras(dt); R.render(scene,cam); requestAnimationFrame(loop);
+}
+say('اشتر من البقالة وكل من الثلاجة'); load(); ui(); loop();
+// العجلة
+const give=i=>stored.has(goods[i])?(money+=goods[i].p):stored.add(goods[i]);
+const prizes=[
+  ['5 ريال',40,()=>money+=5],['10 ريال',30,()=>money+=10],
+  ['تفاحتين',15,()=>{if(stored.has(goods[0]))spare+=2;else{stored.add(goods[0]);spare+=1}}],
+  ['خبز',9.5,()=>give(1)],['عصير',5,()=>give(2)],['500 ريال',.5,()=>money+=500]];
+const disc='border-radius:50%;background:conic-gradient(#ff6b4a 0 60deg,#ffc43d 0 120deg,#6fbf3a 0 180deg,#4fb6ff 0 240deg,#b28cff 0 300deg,#ff8fc0 0)';
+const wb=document.createElement('button'); wb.setAttribute('aria-label','لف واربح');
+wb.style.cssText=disc+';position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:10px;width:54px;height:54px;border:4px solid #fff;z-index:3';
+const wm=document.createElement('div');
+wm.style.cssText='position:fixed;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,30,40,.9);color:#fff;text-align:center';
+wm.innerHTML='<div style="font-size:1.6rem">▼</div><div id="wd" style="'+disc+';width:230px;height:230px;position:relative;flex:none;transition:transform 3s cubic-bezier(.2,.8,.2,1)">'+prizes.map((p,i)=>'<span style="position:absolute;inset:0;transform:rotate('+(i*60+30)+'deg);padding-top:22px;color:#123c46;font-weight:800">'+p[0]+'</span>').join('')+'</div><b id="wr" aria-live="polite"></b><div style="font-size:.85rem">'+prizes.map(p=>p[0]+': '+p[1]+'%').join('<br>')+'</div><div style="display:flex;gap:10px"><button id="ws" style="background:#ffc43d;color:#123c46">لف</button><button id="wx">سكر</button></div>';
+document.body.append(wb,wm);
+let spinning=false, turns=0, spunAt=0;
+function lastSpin(){try{spunAt=Math.max(spunAt,+localStorage.getItem('bisura-spin')||0)}catch(e){}return spunAt}
+function waitText(){
+  const w=lastSpin()+86400000-Date.now(); $('ws').disabled=w>0;
+  if(w<=0)return '';
+  const m=Math.ceil(w/60000); return 'ارجع بعد '+Math.floor(m/60)+' ساعة و '+(m%60)+' دقيقة';
+}
+wb.onclick=()=>{if(state==='run')return say('الحمام أول!');for(const k in keys)keys[k]=0;wm.style.display='flex';if(!spinning)$('wr').textContent=waitText()};
+$('wx').onclick=()=>{if(!spinning)wm.style.display='none'};
+$('ws').onclick=()=>{
+  if(spinning||waitText())return;
+  spunAt=Date.now(); $('ws').disabled=true;
+  try{localStorage.setItem('bisura-spin',spunAt)}catch(e){}
+  let x=Math.random()*100, i=0; while(i<prizes.length-1&&x>=prizes[i][1])x-=prizes[i++][1];
+  spinning=true; $('wr').textContent=''; turns+=5; $('wd').style.transform='rotate('+(turns*360-(i*60+30))+'deg)';
+  setTimeout(()=>{prizes[i][2]();ui();spinning=false;$('wr').textContent='طلع لك: '+prizes[i][0]},3100);
+};
+// ===== أونلاين =====
+async function fbRoom(){
+  firebase.initializeApp({apiKey:"AIzaSyCmdWL0btUxL6yh-req7bFrJo12gQ6L3io",authDomain:"nexora-aa3d0.firebaseapp.com",databaseURL:"https://nexora-aa3d0-default-rtdb.firebaseio.com",projectId:"nexora-aa3d0",appId:"1:327493926425:web:b59902156297e555edb488"});
+  const uid=(await firebase.auth().signInAnonymously()).user.uid, db=firebase.database(), mine=db.ref('players/'+uid+'_'+Math.floor(Math.random()*1e6));
+  let last='',at=0;
+  db.ref('.info/connected').on('value',x=>{if(x.val()){last='';mine.onDisconnect().remove()}});
+  return {
+    presence:async p=>{const j=JSON.stringify(p),now=Date.now();if(now-at<200||(j===last&&now-at<10000))return;at=now;last=j;await mine.set({...p,at:firebase.database.ServerValue.TIMESTAMP})},
+    onPeers:(f,err)=>db.ref('players').on('value',x=>{const v=x.val()||{};f({peers:Object.entries(v).map(([k,q])=>({peer:k,kind:'viewer',sameTab:k===mine.key,presence:q}))})},err)
+  };
+}
+const PHRASES=['هلا 👋','كيفكم؟','تعالوا السوق','تعالوا البقالة','تعال بيتي','يلا نرقص 💃','حلو لبسك','شكراً','باي 👋','بسرعة أبي الحمام 😂'];
+const BAD=['كلب','حمار','غبي','قذر','زفت','تبن','fuck','shit','bitch','stupid'];
+const clean=t=>{let r=String(t||'').slice(0,80);BAD.forEach(w=>r=r.replace(new RegExp(w,'gi'),'***'));return r.replace(/\d{6,}/g,'***')};
+let me=read('bisura-me',null), room=null, msg='', mid=0;
+const others=new Map(), blocked=new Set(), seenMsg=new Map();
+function applyMe(){wear.hair=me.g==='b'?1:0;dress()}
+function setup(){
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:20;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center';
+  d.innerHTML='<b style="font-size:1.6rem">سوّي شخصيتك</b><input id="nm" maxlength="12" placeholder="اسمك" aria-label="اسمك" style="font:inherit;font-size:1.2rem;padding:8px;border-radius:12px;text-align:center"><div><button id="gg">بنت</button> <button id="gb">ولد</button></div><div id="sw" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:280px"></div><button id="go" style="background:#ffc43d;color:#123c46;font-size:1.3rem">دخول العالم</button>';
+  document.body.appendChild(d);
+  let g='g',c=0;
+  const mark=()=>{$('gg').style.opacity=g==='g'?1:.4;$('gb').style.opacity=g==='b'?1:.4};
+  $('gg').onclick=()=>{g='g';mark()};$('gb').onclick=()=>{g='b';mark()};mark();
+  cols.forEach((col,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','لون البلوزة');b.style.cssText='width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);background:'+col;b.onclick=()=>{c=i;[...$('sw').children].forEach(x=>x.style.outline='');b.style.outline='4px solid #ffc43d'};$('sw').appendChild(b)});
+  $('go').onclick=()=>{const n=clean($('nm').value.trim());if(!n)return $('nm').focus();me={n,g};write('bisura-me',me);wear.tc=c;write('bisura-look',wear);applyMe();d.remove()};
+  $('nm').onkeydown=e=>e.stopPropagation();
+}
+if(me)applyMe();else setup();
+function tag(t){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,64);g.fillStyle='#123c46';g.font='bold 34px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,128,32,240);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(1.5,.38,1);return sp}
+function avatar(q){
+  const g=new THREE.Group();scene.add(g);
+  const top=cols[q.tc]||cols[0],bot=cols[q.bc]||cols[1];
+  add(box(.8,.9,.45),top,0,1.3,0,g);add(ball(.4),'#e2ad88',0,2.15,0,g);add(ball(.43),'#4a2d20',0,2.25,-.08,g);
+  if(q.g!=='b')add(box(.7,.85,.12),'#4a2d20',0,1.85,-.3,g);
+  for(const x of[-.14,.14])add(ball(.05),'#111111',x,2.2,.38,g);
+  const legs2=[-.2,.2].map(x=>add(box(.25,.85,.28),bot,x,.42,0,g));
+  const name=tag(clean(q.n)||'لاعب');name.position.y=2.9;g.add(name);
+  const arms2=[-.52,.52].map(x=>{const a=new THREE.Group();a.position.set(x,1.65,0);add(box(.2,.65,.24),top,0,-.3,0,a);g.add(a);return a});
+  if(PETS[q.pt])petMesh(q.pt,g).position.set(.9,0,-.4);
+  return {g,arms:arms2,legs:legs2,key:[q.n,q.g,q.tc,q.bc,q.pt].join(),tx:0,ty:0,tz:0,tr:0};
+}
+const num=v=>Number.isFinite(v)?v:0;
+// الحيوانات والحركات
+const PETS={cat:['قطة',40,'#ff9a2e'],dog:['كلب',60,'#8a5a3b'],rabbit:['أرنب',35,'#ffffff']};
+let pet=read('bisura-pet',null), emote='';
+function petMesh(k,parent){const g=new THREE.Group(),c=PETS[k][2];parent.add(g);add(box(.35,.3,.6),c,0,.35,0,g);add(ball(.22),c,0,.65,.35,g);for(const x of[-.11,.11]){add(box(.08,k==='rabbit'?.4:k==='cat'?.18:.12,.06),c,x,k==='rabbit'?.98:.86,.32,g);add(ball(.03),'#111111',x*.7,.68,.56,g);for(const z of[-.2,.2])add(box(.09,.22,.09),c,x,.11,z,g)}return g}
+function pose(g,a,l,e,sw){const t=Date.now()/150;l[0].rotation.x=sw;l[1].rotation.x=-sw;a.forEach(m=>m.rotation.z=0);
+  if(e==='wave'){a[1].rotation.x=0;a[1].rotation.z=2.5+Math.sin(t)*.35}
+  else if(e==='sit'){l[0].rotation.x=l[1].rotation.x=-1.5}
+  else if(e==='dance'){a[0].rotation.z=-2+Math.sin(t)*.6;a[1].rotation.z=2+Math.sin(t)*.6;g.rotation.y+=.08;l[0].rotation.x=Math.sin(t)*.5;l[1].rotation.x=-Math.sin(t)*.5}}
+// زر الدردشة
+const cb=document.createElement('button');cb.textContent='💬';cb.setAttribute('aria-label','الدردشة');
+cb.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;width:54px;height:54px;border-radius:50%;font-size:1.5rem;z-index:8';
+const cp=document.createElement('div');
+cp.style.cssText='position:fixed;right:8px;left:8px;top:calc(70px + env(safe-area-inset-top,0px));z-index:8;display:none;background:var(--bg);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:8px';
+cp.innerHTML='<div id="who"></div><div id="log" style="height:150px;overflow:auto"></div><div style="display:flex;gap:6px"><input id="ci" maxlength="80" placeholder="اكتب رسالة" aria-label="رسالة" style="flex:1;font:inherit;border-radius:10px;min-width:0"><button id="cs">إرسال</button></div>';
+document.body.append(cb,cp);
+cb.onclick=()=>cp.style.display=cp.style.display==='none'?'block':'none';
+function line(name,text,peer){const d=document.createElement('div');d.textContent=name+': '+text+' ';
+  if(peer){const b=document.createElement('button');b.textContent='حظر';b.style.cssText='font-size:.7rem;padding:0 6px';b.textContent='حظر وإبلاغ';b.onclick=()=>{blocked.add(peer);d.textContent='تم الحظر';const o=others.get(peer);if(o){scene.remove(o.g);others.delete(peer)}};d.appendChild(b)}
+  $('log').appendChild(d);$('log').scrollTop=1e6}
+function send(){const t=clean($('ci').value.trim());if(!t)return;$('ci').value='';if(pmTo){pm={to:pmTo,t,i:Date.now()};line('خاص لـ'+pmTo,t)}else{msg=t;mid=Date.now();line(me?me.n:'أنا',t)}}
+$('cs').onclick=send;$('ci').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')send()};
+$('who').textContent='تتصل...';
+$('ci').style.display=$('cs').style.display='none';
+const ph=document.createElement('div');ph.style.cssText='display:flex;flex-wrap:wrap;gap:4px';
+PHRASES.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.style.fontSize='.8rem';let wait=0;b.onclick=()=>{if(Date.now()<wait)return;wait=Date.now()+2000;$('ci').value=t;send()};ph.appendChild(b)});cp.appendChild(ph);
+(async()=>{try{room=await fbRoom()}catch(e){}
+  if(!room){$('who').textContent='اللعب الجماعي غير متاح هنا، تلعب لحالك';return}
+  room.onPeers(ch=>{
+    const here=new Set();
+    ch.peers.forEach(p=>{const q=p.presence;if(p.sameTab||p.kind!=='viewer'||blocked.has(p.peer)||!q||!q.n)return;here.add(p.peer);
+      let o=others.get(p.peer);
+      if(!o||o.key!==[q.n,q.g,q.tc,q.bc,q.pt].join()){if(o)scene.remove(o.g);o=avatar(q);o.g.position.set(num(q.x),num(q.y),num(q.z));others.set(p.peer,o)}
+      o.q=q;social(q);o.tx=num(q.x);o.ty=num(q.y);o.tz=num(q.z);o.tr=num(q.r);
+      if(q.mid&&PHRASES.includes(q.m)&&seenMsg.get(p.peer)!==q.mid){seenMsg.set(p.peer,q.mid);line(clean(q.n),clean(q.m),p.peer);if(cp.style.display==='none')say('💬 '+clean(q.n)+': '+clean(q.m))}});
+    others.forEach((o,k)=>{if(!here.has(k)){scene.remove(o.g);others.delete(k)}});
+    $('who').textContent='معك بالعالم: '+others.size;
+  },()=>{$('who').textContent='انقطع الاتصال'});
+})();
+const r2=v=>Math.round(v*100)/100;
+setInterval(()=>{
+  if(room&&me)room.presence({id:myId(),rq,fr:[...friends],pm,n:me.n,g:me.g,tc:wear.tc,bc:wear.bc,x:r2(man.position.x),y:man.visible?r2(man.position.y):-50,z:r2(man.position.z),r:r2(man.rotation.y),m:msg,mid,e:emote,pt:pet?pet.k:''}).catch(()=>{});
+},100);
+setInterval(()=>others.forEach(o=>{const p=o.g.position,dx=o.tx-p.x,dz=o.tz-p.z,far=Math.hypot(dx,dz)>5,k=far?1:.35;
+  p.x+=dx*k;p.z+=dz*k;p.y=o.ty;o.g.rotation.y=o.tr;const sw=Math.hypot(dx,dz)>.05?Math.sin(Date.now()/90)*.5:0;pose(o.g,o.arms,o.legs,o.q&&o.q.e,sw)}),50);
+// ===== الأصدقاء والجوال =====
+const friends=new Set(read('bisura-friends',[])), requests=new Map(), pmSeen=new Set();
+let rq=read('bisura-rq',[]), pm=null, pmTo=null, deny=read('bisura-deny',false);
+function myId(){if(me&&!me.id){me.id=String(100000+Math.floor(Math.random()*900000));write('bisura-me',me)}return me?me.id:''}
+const saveF=()=>{write('bisura-friends',[...friends]);write('bisura-rq',rq)};
+function social(q){const id=String(q.id||'').slice(0,6),has=(a)=>Array.isArray(a)&&a.includes(myId());
+  if(!id)return;
+  if(has(q.rq)&&!friends.has(id)&&!deny&&!requests.has(id)){requests.set(id,clean(q.n));say('طلب صداقة من '+clean(q.n))}
+  if(has(q.fr)&&rq.includes(id)){friends.add(id);rq=rq.filter(x=>x!==id);saveF();say(clean(q.n)+' قبل طلبك')}
+  const m=q.pm;if(m&&PHRASES.includes(m.t)&&m.to===myId()&&friends.has(id)&&!pmSeen.has(id+m.i)){pmSeen.add(id+m.i);line('خاص من '+clean(q.n),clean(m.t));say('رسالة خاصة من '+clean(q.n))}}
+const online=id=>[...others.values()].find(o=>o.q&&o.q.id===id);
+const none=t=>[t,()=>{}], back=['رجوع',()=>phoneHome()];
+function friendsApp(){
+  const inp=prompt2();
+  open('الأصدقاء، ID حقك '+myId(),
+    [...friends].map(id=>{const o=online(id);return [(o?'🟢 '+clean(o.q.n):'⚪ '+id),()=>open('صديق '+id,[['💬 رسالة خاصة',()=>chatTo(id)],['حذف',()=>{friends.delete(id);saveF();friendsApp()}],back])]}),
+    [...requests].flatMap(([id,n])=>[['قبول '+n,()=>{friends.add(id);requests.delete(id);saveF();friendsApp()}],['رفض '+n,()=>{requests.delete(id);friendsApp()}]]),[back]);
+  pn.insertBefore(inp,pn.children[1]);
+}
+function prompt2(){const d=document.createElement('div'),i=document.createElement('input'),b=document.createElement('button');i.placeholder='ID صديقك';i.inputMode='numeric';i.maxLength=6;i.style.cssText='font:inherit;width:9em;border-radius:8px';i.onkeydown=e=>e.stopPropagation();b.textContent='أرسل طلب';
+  b.onclick=()=>{const id=i.value.trim();if(!/^\d{6}$/.test(id)||id===myId())return say('اكتبي ID من 6 أرقام');if(!rq.includes(id))rq.push(id);saveF();say('انرسل الطلب، يوصله وأنتم الاثنين فاتحين اللعبة')};d.append(i,b);return d}
+function chatTo(id){pmTo=id;pn.style.display='none';cp.style.display='block';$('ci').placeholder=id?'رسالة خاصة لـ'+id:'اكتب رسالة'}
+const cbOpen=cb.onclick;cb.onclick=()=>{pmTo=null;$('ci').placeholder='اكتب رسالة';cbOpen()};
+// Noon Mart والتوصيل
+const shopList=[['🛋','كنبة',60,-3.2,3.6,'#b28cff',1.8,.7],['📺','تلفزيون',90,1.5,-2.6,'#222222',1.4,.9],['💡','أباجورة',30,-5.8,.8,'#ffe27a',.4,1.6],['🪴','زرعة',20,1.9,4.3,'#5f9e3f',.6,.9],['🟥','سجادة',25,2,2.6,'#e23b3b',2.4,.05],['🍕','بيتزا',15,0,0,'#ffb000',0,0]];
+const house=read('bisura-house',[]); let orders=read('bisura-orders',[]);
+const pizza={n:'بيتزا',p:15,c:'#ffb000',m:true,x:-999,table:new THREE.Object3D()};goods.push(pizza);icons.push('🍕');
+if(read('bisura-pizza',false))stored.add(pizza);
+function place(i){const a=shopList[i];add(box(a[6],a[7],.6),a[5],a[3],a[7]/2,a[4])}
+house.forEach(place);
+const rider=new THREE.Group();scene.add(rider);add(box(.5,.8,.4),'#ffd400',0,1,0,rider);add(ball(.28),'#e2ad88',0,1.7,0,rider);add(box(.6,.5,.5),'#b9773f',0,1,.45,rider);rider.position.set(0,-50,-1.5);
+function noon(){open('Noon Mart، فلوسك '+money,shopList.map((a,i)=>[a[0]+' '+a[1]+' '+a[2]+(house.includes(i)?' ✓':''),()=>{
+  if(house.includes(i)||orders.some(o=>o.i===i))return say('طلبتيه من قبل');if(money<a[2])return say('فلوسك ما تكفي');
+  money-=a[2];orders.push({i,t:Date.now()+10000});write('bisura-orders',orders);ui();noon();say('الطلب بالطريق')}]),[none('طلباتي: '+(orders.map(o=>shopList[o.i][1]).join('، ')||'ما فيه'))],[back])}
+setInterval(()=>{const o=orders[0];if(!o){rider.position.y=-50;return}
+  const left2=o.t-Date.now();if(left2>0){rider.position.set(-Math.min(6,left2/1500),0,-1.5);return}
+  orders.shift();write('bisura-orders',orders);if(o.i===5){stored.add(pizza);write('bisura-pizza',true)}else{house.push(o.i);write('bisura-house',house);place(o.i)}say('وصل طلبك: '+shopList[o.i][1])},200);
+// البنك والمهام
+let hist=read('bisura-bank',[]), last=null;
+const day=new Date().toDateString();let task=read('bisura-task',{});if(task.d!==day)task={d:day};
+const jobs=[['eat','كل أكلة'],['wash','اغسل يدينك'],['buy','اشتر شي']];
+setInterval(()=>{if(state==='eating')task.eat=1;if(state==='washing')task.wash=1;
+  if(last!==null&&money!==last){const d=money-last;if(d<0)task.buy=1;hist.unshift((d>0?'دخل +':'صرف ')+d);hist=hist.slice(0,12);write('bisura-bank',hist)}last=money;write('bisura-task',task)},300);
+function tasks(){open('مهام اليوم، كل وحدة 15 ريال',jobs.map(([k,t])=>[t+(task[k]===2?' ✓':task[k]?' 🎁 استلم':''),()=>{if(task[k]===1){task[k]=2;money+=15;ui();tasks()}}]),[back])}
+// الكاميرا
+function camera(){let pics=read('bisura-pics',[]);const show=()=>{open('الكاميرا',[['📸 صور',()=>{R.render(scene,cam);const c=document.createElement('canvas');c.width=180;c.height=240;c.getContext('2d').drawImage(R.domElement,0,0,180,240);pics=[c.toDataURL('image/jpeg',.6),...pics].slice(0,6);write('bisura-pics',pics);show()}],back]);pics.forEach(u=>{const im=document.createElement('img');im.src=u;im.alt='صورة';im.style.cssText='width:30%;margin:3px;border-radius:8px';pn.appendChild(im)})};show()}
+// الخرائط والإعدادات
+const mark=add(cyl(.25,4),'#ffd400',0,-50,0);
+const places=[['🏠 البيت',27],['👗 الملابس',34.5],['🚗 السيارات',43],['🛒 البقالة',60],['🏬 السوق',70]];
+function mapApp(){open('خريطة المدينة (من اليسار لليمين)',places.map(([n,x])=>[n,()=>{mark.position.set(x,6,-2.6);say('العلامة الصفرا فوق '+n)}]),[back])}
+function settings(){const mute=read('bisura-mute',0);open('الإعدادات، ID: '+myId(),
+  [['انسخ ID',()=>{try{navigator.clipboard.writeText(myId())}catch(e){}say('ID: '+myId())}],[mute?'🔇 الصوت مقفل':'🔊 الصوت شغال',()=>{try{mute?localStorage.removeItem('bisura-mute'):localStorage.setItem('bisura-mute','1')}catch(e){}settings()}]],
+  [['تكبير/تصغير عصا المشي',()=>{const j=$('joy');j.style.zoom=j.style.zoom==='1.3'?'1':'1.3'}],[deny?'طلبات الصداقة: مقفلة':'طلبات الصداقة: مفتوحة',()=>{deny=!deny;write('bisura-deny',deny);requests.clear();settings()}]],
+  [['تسجيل الخروج',()=>{me=null;try{localStorage.removeItem('bisura-me')}catch(e){}pn.style.display='none';setup()}],back])}
+function phoneHome(){open('📱 جوالي',[['🛍 Noon Mart',noon],['👥 الأصدقاء',friendsApp],['⚙️ الإعدادات',settings],['🗺 الخرائط',mapApp]],[['🏦 البنك',()=>open('رصيدك '+money+' ريال',(hist.length?hist:['ما فيه حركات']).map(none),[back])],['✉️ الرسائل',()=>open('راسل صديق',[...friends].map(id=>[id,()=>chatTo(id)]),[back])],['📸 الكاميرا',camera],['✅ المهام',tasks]])}
+[['📱','الجوال',phoneHome,134],['👥','الأصدقاء',friendsApp,198],['🗺','الخريطة',mapApp,262]].forEach(([i,l,fn,y])=>{const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-label',l);b.style.cssText='position:fixed;right:10px;top:calc('+(y-62)+'px + env(safe-area-inset-top,0px));width:54px;height:54px;border-radius:50%;font-size:1.5rem;z-index:3';b.onclick=()=>fn();document.body.appendChild(b)});
+// ===== المدينة والواجهة =====
+function tower(name,x,w,h,c,d=-11){add(box(w,h,3),c,x,h/2,d);for(let i=-1;i<2;i++)for(let y=2;y<h-1.6;y+=1.4)add(box(.8,.8,.05),'#cfeaf7',x+i*w*.28,y,d+1.53);sign(name,x,h-.7,d+1.6,w*.8,.9)}
+add(box(52,.1,14),'#d8d3dc',49,-.12,-10);
+tower('الكافيه',27,5,5.5,'#e58b6b');tower('المدرسة',49,8,7,'#f4d7b5',-13);tower('السينما',57,5,6.5,'#b84f7a');tower('المستشفى',66,6,7.5,'#f4f4f4');
+add(box(1.2,.35,.1),'#e23b3b',66,8.1,-9.4);add(box(.35,1.2,.1),'#e23b3b',66,8.1,-9.4);
+const wheel=new THREE.Group();wheel.position.set(37,6,-12);scene.add(wheel);
+for(let i=0;i<8;i++){const a=i*Math.PI/4;add(box(4,.12,.12),'#b28cff',Math.cos(a)*2,Math.sin(a)*2,0,wheel).rotation.z=a;add(ball(.45),['#ff6b4a','#ffc43d','#6fbf3a','#4fb6ff'][i%4],Math.cos(a)*4,Math.sin(a)*4,0,wheel)}
+add(box(.4,6,.4),'#8a929c',37,3,-12.4);
+add(box(22,.2,11),'#e9e4ea',49,-.09,10);
+add(cyl(2.2,.5),'#cfd8e0',49,.25,10);add(cyl(1.9,.1),'#4fb6ff',49,.52,10);add(cyl(.3,1.6),'#cfd8e0',49,1.2,10);add(cyl(.9,.15),'#7fd0ff',49,2,10);
+const water2=[...Array(10)].map(()=>add(ball(.09),'#bfe9ff',49,2,10));
+for(const x of[43,55]){add(box(2,.15,.6),'#b9773f',x,.55,10);add(box(2,.6,.12),'#b9773f',x,.95,10.3);for(const d of[-.8,.8])add(box(.12,.5,.5),'#8a5529',x+d,.25,10)}
+sign('الحديقة',41,1.3,7,2,.6);
+solid.push([49,10,2.6,2.6]);
+let mine3=pet&&PETS[pet.k]?petMesh(pet.k,scene):null;if(mine3)mine3.position.copy(man.position);
+function petsApp(){
+  if(pet)return open('حيوانك '+pet.n+'، الشبع '+(Date.now()-(pet.fed||0)<600000?'شبعان 😋':'جوعان'),[['🍖 أطعمه 5',()=>{if(money<5)return say('فلوسك ما تكفي');money-=5;pet.fed=Date.now();write('bisura-pet',pet);ui();petsApp()}],['🎾 العب معه',()=>{emote='dance';say(pet.n+' مبسوط!')}]]);
+  open('متجر الحيوانات',Object.entries(PETS).map(([k,[n,p]])=>[n+' '+p,()=>{if(money<p)return say('فلوسك ما تكفي');
+    const d=document.createElement('input');d.placeholder='اسمه';d.maxLength=12;d.style.font='inherit';d.onkeydown=e=>e.stopPropagation();
+    open('سمّي '+n,[['تم',()=>{if(money<p)return;money-=p;pet={k,n:clean(d.value.trim())||n,fed:Date.now()};write('bisura-pet',pet);mine3=petMesh(k,scene);mine3.position.copy(man.position);ui();petsApp()}]]);pn.insertBefore(d,pn.children[1])}]));
+}
+extras=dt=>{
+  wheel.rotation.z+=dt*.3;
+  water2.forEach((d,i)=>{const t=(Date.now()/900+i/10)%1,a=i*.63;d.position.set(49+Math.cos(a)*t*1.5,2+t*.8-t*t*2.2,10+Math.sin(a)*t*1.5)});
+  if(keys.jx||keys.jy||keys.up||keys.down||keys.left||keys.right||!['eat','coins','flush','wash','run'].includes(state)){if(emote==='sit')man.position.y=0;emote=''}
+  arms.forEach(a=>a.rotation.z=0);
+  if(emote){pose(man,arms,legs,emote,0);if(emote==='sit')man.position.y=-.4}
+  if(mine3){const p=mine3.position,dx=man.position.x-p.x,dz=man.position.z-p.z,d=Math.hypot(dx,dz);
+    if(d>8)p.set(man.position.x+.9,0,man.position.z);else if(d>1.3){p.x+=dx*dt*2.5;p.z+=dz*dt*2.5;mine3.rotation.y=Math.atan2(dx,dz)}p.y=0}
+};
+const bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:center;gap:5px;padding:2px 4px';
+[['🎒','حقيبة',()=>bagPanel()],['🛒','تسوق',noon],['🏠','المنزل',()=>{if(state==='run')return say('الحمام أول!');if(drive!==null)return;go(0,1);yaw=0}],['🐾','الحيوانات',petsApp],['⭐','المهام',tasks],['😊','حركات',()=>open('حركات',[['👋 تلويح','wave'],['🪑 جلوس','sit'],['💃 رقص','dance']].map(([t,e])=>[t,()=>{man.position.y=0;emote=e;pn.style.display='none'}]))]]
+.forEach(([i,t,fn])=>{const b=document.createElement('button');b.innerHTML=i+'<br><small style="font-size:.65rem">'+t+'</small>';b.style.cssText='flex:1;max-width:66px;padding:2px';b.onclick=()=>fn();bar.appendChild(b)});
+document.body.insertBefore(bar,document.querySelector('nav'));
+const who2=document.createElement('div');document.querySelector('header').appendChild(who2);setInterval(()=>who2.textContent=me?'👑 '+me.n:'',1000);
+const tip=document.createElement('div'); tip.textContent='أول شي روح البقالة';
+tip.style.cssText='position:fixed;top:35%;left:10%;right:10%;text-align:center;font-size:1.6rem;font-weight:800;background:#ffc43d;color:#123c46;border-radius:16px;padding:14px;pointer-events:none;z-index:4';
+let seen=false; try{seen=!!localStorage.getItem('bisura-seen');localStorage.setItem('bisura-seen','1')}catch(e){}
+if(!seen)document.body.appendChild(tip); setTimeout(()=>tip.remove(),5000);
+</script>
+</body>
+</html>
